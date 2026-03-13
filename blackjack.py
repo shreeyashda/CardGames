@@ -21,7 +21,6 @@ Surrender: Quit and get half of your bet back (only works for first hand)
 
 In order for the house to have an edge they hit >=16 and stand 17+
 Make this deck have 52 cards
-
 '''
 import random
 cards = ['Ace of Hearts','Ace of Diamonds','Ace of Spades','Ace of Clover',
@@ -38,7 +37,7 @@ cards = ['Ace of Hearts','Ace of Diamonds','Ace of Spades','Ace of Clover',
             'Queen of Hearts','Queen of Diamonds','Queen of Spades','Queen of Clover',
             'King of Hearts','King of Diamonds','King of Spades','King of Clover',]
 
-def hitMethod(uScore,dScore,bet):
+def hitMethod(uCard1, uCard2, dCard1, dCard2,uScore,dScore,bet):
     print("\n-----------------HIT-----------------")
     newCard = random.randint(0,51)
     newCard = cards[newCard]
@@ -55,15 +54,24 @@ def hitMethod(uScore,dScore,bet):
             uScore +=11
     print(f"Your received the {newCard} card")
     print(f"Your score is {uScore}, the dealer's score is {dScore}")
+    if uScore < 21:
+        choice = input("Choose to Hit or Stand: ")
+        if choice.lower() == 'hit':
+            hitMethod(uScore,dScore,bet)
+        elif choice.lower() == 'stand':
+            standMethod(uCard1, uCard2, dCard1, dCard2,uScore,dScore)
+            return
     if uScore > 21:
         print("You lose")
     elif uScore > dScore:
         returnedValue = 2*bet
         print(f"You win {returnedValue}")
+    elif uScore == dScore:
+        print(f"Push! You get your bet of {bet} back")
     else:
         print("You lose")
 
-def standMethod(uCard1, uCard2, dCard1, dCard2,uScore,dScore):
+def standMethod(uCard1, uCard2, dCard1, dCard2,uScore,dScore,bet):
     print("\n-----------------STAND-----------------")
     print(f"Your cards are {uCard1} and {uCard2}")
     print(f"The dealer's cards are {dCard1} and {dCard2}")
@@ -75,7 +83,7 @@ def standMethod(uCard1, uCard2, dCard1, dCard2,uScore,dScore):
         dScore += int(dCard2[0])
     elif dCard2[0].isdigit() == False:
         if (dScore +11) > 21:
-            dScore+=11
+            dScore+=1
         else:
             dScore+=11
 
@@ -84,6 +92,8 @@ def standMethod(uCard1, uCard2, dCard1, dCard2,uScore,dScore):
         print("You lose")
     elif uScore > dScore:
         print("You win")
+    elif uScore == dScore:
+        print(f"Push! You get your bet of {bet} back")
     else:
         print("You lose")
 
@@ -91,8 +101,90 @@ def doubleDownMethod(uCard1, uCard2, dCard1, dCard2,uScore,dScore,bet):
     bet = 2*bet
     hitMethod(uScore,dScore,bet)
 
-def splitMethod(uCard1, uCard2, dCard1, dCard2,uScore,dScore):
-    print(1)
+def calculateScore(hand):
+    score = 0
+    aces = 0
+    for card in hand:
+        rank = card.split()[0]
+        if rank in ('Jack', 'Queen', 'King'):
+            score += 10
+        elif rank == '10':
+            score += 10
+        elif rank == 'Ace':
+            aces += 1
+        else:
+            score += int(rank)
+    for _ in range(aces):
+        if score + 11 <= 21:
+            score += 11
+        else:
+            score += 1
+    return score
+
+def splitMethod(uCard1, uCard2, dCard1, dCard2, uScore, dScore, bet, splitCount=0):
+    if uCard1.split()[0] != uCard2.split()[0]:
+        print("You can't split these cards!")
+        return 0
+    if uCard1.split()[0] == 'Ace':
+        print("You can't split Aces!")
+        return 0
+
+    print("\n-----------------SPLIT-----------------")
+    print(f"Splitting {uCard1} and {uCard2}")
+
+    hand1 = [uCard1, cards[random.randint(0, 51)]]
+    hand2 = [uCard2, cards[random.randint(0, 51)]]
+
+    total_winnings = 0
+
+    for i, hand in enumerate([hand1, hand2]):
+        print(f"\n--- Playing Hand {i+1}: {hand[0]} and {hand[1]} ---")
+        handScore = calculateScore(hand)
+        print(f"Hand {i+1} score: {handScore}")
+
+        #Check if this hand can be re-split
+        if hand[0].split()[0] == hand[1].split()[0] and splitCount < 3:
+            choice = input("These cards can be split again! Split, Hit, or Stand? ").lower()
+            if choice == 'split':
+                total_winnings += splitMethod(hand[0], hand[1], dCard1, dCard2, handScore, dScore, bet, splitCount+1)
+                continue
+
+        #Play out the hand
+        while handScore < 21:
+            choice = input("Hit or Stand? ").lower()
+            if choice == 'hit':
+                newCard = cards[random.randint(0, 51)]
+                hand.append(newCard)
+                handScore = calculateScore(hand)
+                print(f"Received {newCard}, hand score: {handScore}")
+                if handScore > 21:
+                    print(f"Hand {i+1} busts!")
+                    break
+            elif choice == 'stand':
+                break
+
+        #Compare hand against dealer
+        if handScore > 21:
+            print(f"Hand {i+1}: You lose ${bet}")
+            total_winnings -= bet
+        elif handScore > dScore:
+            print(f"Hand {i+1}: You win ${bet}!")
+            total_winnings += bet
+        elif handScore == dScore:
+            print(f"Hand {i+1}: Push — bet returned")
+        else:
+            print(f"Hand {i+1}: You lose ${bet}")
+            total_winnings -= bet
+
+    print(f"\nSplit result: ", end="")
+    if total_winnings > 0:
+        print(f"You won ${total_winnings} across both hands!")
+    elif total_winnings < 0:
+        print(f"You lost ${abs(total_winnings)} across both hands.")
+    else:
+        print("You broke even.")
+
+    return total_winnings
 
 def surrenderMethod(bet):
     returned = 0.5 * bet
@@ -168,16 +260,16 @@ def main():
     print(f"Your score is {uScore} and the dealer's score for the first card is {dScore}")
     choice = input("Choose to Hit, Stand, Double Down, Split or Surrender: ")
     if choice.lower() == 'hit':
-        hitMethod(uScore,dScore,bet)
+        hitMethod(uCard1, uCard2, dCard1, dCard2,uScore,dScore,bet)
 
     elif choice.lower() == 'stand':
-        standMethod(uCard1, uCard2, dCard1, dCard2,uScore,dScore)
+        standMethod(uCard1, uCard2, dCard1, dCard2,uScore,dScore,bet)
 
     elif choice.lower() == 'double down':
         doubleDownMethod(uCard1, uCard2, dCard1, dCard2,uScore,dScore,bet)
 
     elif choice.lower() == 'split':
-        splitMethod(uCard1, uCard2, dCard1, dCard2,uScore,dScore)
+        splitMethod(uCard1, uCard2, dCard1, dCard2,uScore,dScore,bet)
 
     elif choice.lower() == 'surrender':
         surrenderMethod(bet)
